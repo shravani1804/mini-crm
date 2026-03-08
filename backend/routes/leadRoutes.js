@@ -16,7 +16,7 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
-// 2️⃣ Get All Leads
+// 2️⃣ Get All Leads (Search + Filter)
 router.get("/", authMiddleware, async (req, res) => {
   try {
     const { search, status } = req.query;
@@ -24,20 +24,22 @@ router.get("/", authMiddleware, async (req, res) => {
     let query = {};
 
     if (search) {
-         const regex = new RegExp(search, "i");
+      const regex = new RegExp(search, "i");
 
-        query.$or = [
-      { name: regex },
-      { email: regex }
-    ];
-}
+      query.$or = [
+        { name: regex },
+        { email: regex }
+      ];
+    }
 
     if (status) {
       query.status = status;
     }
 
     const leads = await Lead.find(query).sort({ createdAt: -1 });
+
     res.json(leads);
+
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -58,17 +60,20 @@ router.put("/:id/status", authMiddleware, async (req, res) => {
     await lead.save();
 
     res.json(lead);
+
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-// 4️⃣ Add Note
+// 4️⃣ Add Note to Lead
 router.post("/:id/notes", authMiddleware, async (req, res) => {
   try {
     const lead = await Lead.findById(req.params.id);
 
-    lead.notes.push({ text: req.body.text });
+    lead.notes.push({
+      text: req.body.text
+    });
 
     lead.activities.push({
       type: "NOTE_ADDED",
@@ -78,6 +83,7 @@ router.post("/:id/notes", authMiddleware, async (req, res) => {
     await lead.save();
 
     res.json(lead);
+
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -86,16 +92,37 @@ router.post("/:id/notes", authMiddleware, async (req, res) => {
 // 5️⃣ Delete Lead
 router.delete("/:id", authMiddleware, async (req, res) => {
   try {
+
     await Lead.findByIdAndDelete(req.params.id);
+
     res.json({ message: "Lead deleted successfully" });
+
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-// 📊 Analytics
+// 6️⃣ Edit Lead
+router.put("/:id", authMiddleware, async (req, res) => {
+  try {
+
+    const updatedLead = await Lead.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true }
+    );
+
+    res.json(updatedLead);
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// 7️⃣ Analytics
 router.get("/analytics", authMiddleware, async (req, res) => {
   try {
+
     const totalLeads = await Lead.countDocuments();
     const newLeads = await Lead.countDocuments({ status: "New" });
     const contacted = await Lead.countDocuments({ status: "Contacted" });
@@ -116,6 +143,7 @@ router.get("/analytics", authMiddleware, async (req, res) => {
       notInterested,
       conversionRate
     });
+
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
